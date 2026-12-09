@@ -90,14 +90,14 @@ export default function App({ lang }: { lang: Lang }) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     // How far each layer travels. On a phone the scene is short and sits right under the button, so nothing travels up into the text.
-    let booksX = 120, booksY = -60, laptopX = 20, laptopY = -40, reach = 1;
+    let booksX = 120, booksY = -60, laptopX = 20, laptopY = -80, reach = 1;
     const computeLayout = () => {
       const w = window.innerWidth;
       const isMobile = w < 768;
-      booksX = isMobile ? 36 : 120;
+      booksX = isMobile ? 60 : 120;
       laptopX = isMobile ? 8 : 20;
-      booksY = isMobile ? 6 : -60;
-      laptopY = isMobile ? 12 : -40;
+      booksY = isMobile ? -80 : -60;
+      laptopY = isMobile ? -70 : -80;
       reach = isMobile ? 0.45 : 1;
     };
     computeLayout();
