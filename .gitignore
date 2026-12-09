@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Written before every build by tools/project.ts
+src/data/*.generated.json

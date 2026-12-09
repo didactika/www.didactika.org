@@ -1,9 +1,12 @@
 name: Pages
 
-# Builds didactika.org and publishes it with GitHub Pages, on every push to main and by hand.
+# Builds didactika.org and publishes it with GitHub Pages, on every push to main, every day and by hand.
 on:
   push:
     branches: [main]
+  # Every day, so the collaborators of the footer follow GitHub (tools/project.ts).
+  schedule:
+    - cron: '41 5 * * *'
   workflow_dispatch:
 
 permissions:
@@ -33,6 +36,9 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+        env:
+          # The foot of the site reads the contributors of the organisation from GitHub (tools/project.ts).
+          GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
