@@ -11,7 +11,7 @@ docker compose up -d      # http://localhost:4322/ (español) y http://localhost
 docker compose down
 ```
 
-La página de recursos (`/resources/`) sale de `src/data/resources.json`; el pie, el mismo de la documentación, de `src/Footer.tsx`.
+La página de recursos (`/resources/`) sale de `src/data/resources.json`; el pie, el mismo de la documentación, de `src/Footer.tsx`. Sus colaboradores se calculan como en la documentación y en el sistema de diseño: quienes han contribuido a los repositorios públicos de la organización (los reúne `tools/project.ts` antes de cada build en `src/data/collaborators.generated.json`, que no se versiona) más los miembros públicos, que se leen al abrir la página; se muestran tres como máximo.
 
 ## Añadir un idioma
 

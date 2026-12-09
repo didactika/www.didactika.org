@@ -5,6 +5,7 @@ import photoEduardo from './assets/eduardo-pp.jpg';
 import photoHector from './assets/hector-pp.jpg';
 import { LANG_PATHS, dictionaries } from './i18n';
 import type { Lang } from './i18n';
+import contributors from './data/collaborators.generated.json';
 
 interface Person {
   login: string;
@@ -13,8 +14,8 @@ interface Person {
 }
 
 const ORG = 'didactika';
-const MAX = 8;
-const CACHE_KEY = 'didactika-people';
+const MAX = 3;
+const CACHE_KEY = 'www-people';
 const CACHE_MS = 30 * 60 * 1000;
 
 const FOUNDERS = [
@@ -28,40 +29,47 @@ export const GithubMark = ({ className = '' }: { className?: string }) => (
   </svg>
 );
 
-// The collaborators, the same on every site of Didactika: the public members of the organisation on GitHub except the co-founders, who are
-// shown on their own. They are read when the page opens and kept for half an hour so a visit does not spend the limit GitHub puts on
-// anonymous requests. Without them, none are shown.
+// The collaborators, counted as on every site of Didactika: everyone who contributed to a public repository of the organisation (collected
+// before the build by tools/project.ts, the ones who contributed most first) plus the public members of the organisation on GitHub, read when
+// the page opens and kept for half an hour so a visit does not spend the limit GitHub puts on anonymous requests. The co-founders are shown on
+// their own. If the members cannot be read, the contributors are shown alone.
+const isFounder = (login: string) => FOUNDERS.some((founder) => founder.login.toLowerCase() === login.toLowerCase());
+const SEED: Person[] = (contributors as Person[]).filter((person) => !isFounder(person.login));
+const avatar = (url: string) => `${url}${url.includes('?') ? '&' : '?'}s=64`;
+
+async function members(): Promise<Person[]> {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) ?? 'null') as { at: number; list: Person[] } | null;
+    if (cached && Date.now() - cached.at < CACHE_MS) return cached.list;
+  } catch {
+    /* no storage: ask every time */
+  }
+  const response = await fetch(`https://api.github.com/orgs/${ORG}/public_members?per_page=100`, {
+    headers: { Accept: 'application/vnd.github+json' },
+  });
+  if (!response.ok) throw new Error(String(response.status));
+  const raw = (await response.json()) as Array<{ login: string; html_url: string; avatar_url: string }>;
+  const list = raw.map((user) => ({ login: user.login, url: user.html_url, avatar: user.avatar_url }));
+  try {
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), list }));
+  } catch {
+    /* optional */
+  }
+  return list;
+}
+
 function useCollaborators(): Person[] {
-  const [people, setPeople] = useState<Person[]>([]);
+  const [people, setPeople] = useState<Person[]>(SEED);
 
   useEffect(() => {
     let alive = true;
-    const run = async () => {
-      try {
-        const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) ?? 'null') as { at: number; list: Person[] } | null;
-        if (cached && Date.now() - cached.at < CACHE_MS) {
-          if (alive) setPeople(cached.list);
-          return;
-        }
-      } catch {
-        /* no storage: ask every time */
-      }
-      const response = await fetch(`https://api.github.com/orgs/${ORG}/public_members?per_page=100`, {
-        headers: { Accept: 'application/vnd.github+json' },
-      });
-      if (!response.ok) return;
-      const raw = (await response.json()) as Array<{ login: string; html_url: string; avatar_url: string }>;
-      const list = raw
-        .filter((user) => !FOUNDERS.some((founder) => founder.login.toLowerCase() === user.login.toLowerCase()))
-        .map((user) => ({ login: user.login, url: user.html_url, avatar: `${user.avatar_url}${user.avatar_url.includes('?') ? '&' : '?'}s=64` }));
-      try {
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), list }));
-      } catch {
-        /* optional */
-      }
-      if (alive) setPeople(list);
-    };
-    run().catch(() => undefined);
+    members()
+      .then((live) => {
+        const known = new Set(SEED.map((person) => person.login.toLowerCase()));
+        const extra = live.filter((person) => !known.has(person.login.toLowerCase()) && !isFounder(person.login));
+        if (alive) setPeople([...SEED, ...extra].filter((person) => person.avatar));
+      })
+      .catch(() => undefined);
     return () => {
       alive = false;
     };
@@ -112,7 +120,7 @@ export default function Footer({ lang }: { lang: Lang }) {
               <span className="flex items-center pl-1.5">
                 {shown.map((person) => (
                   <a key={person.login} href={person.url} title={person.login} aria-label={person.login} className="-ml-1.5 h-8 w-8 rounded-full ring-2 ring-white transition-transform hover:z-10 hover:-translate-y-0.5">
-                    <img src={person.avatar} alt="" width={32} height={32} loading="lazy" className="h-full w-full rounded-full object-cover" />
+                    <img src={avatar(person.avatar)} alt="" width={32} height={32} loading="lazy" className="h-full w-full rounded-full object-cover" />
                   </a>
                 ))}
                 {people.length > MAX && (
